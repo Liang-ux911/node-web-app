@@ -26,24 +26,69 @@ function subLink(host, remark) {
   return `vless://${uuid}@${host}:443?${params.toString()}#${encodeURIComponent(remark)}`;
 }
 
+function clashYaml(entries) {
+  const uuid = process.env.UUID || '00000000-0000-4000-8000-000000000000';
+  const proxies = entries.map(e => [
+    `  - name: "${e.remark}"`,
+    '    type: vless',
+    `    server: ${e.host}`,
+    '    port: 443',
+    `    uuid: ${uuid}`,
+    '    network: ws',
+    '    tls: true',
+    '    udp: false',
+    `    servername: ${e.host}`,
+    '    ws-opts:',
+    `      path: ${WS_PATH}`,
+    '      headers:',
+    `        Host: ${e.host}`,
+  ].join('\n')).join('\n');
+  const names = entries.map(e => `      - "${e.remark}"`).join('\n');
+  return [
+    'mixed-port: 7890',
+    'allow-lan: false',
+    'mode: rule',
+    'log-level: info',
+    'proxies:',
+    proxies,
+    'proxy-groups:',
+    '  - name: "节点选择"',
+    '    type: select',
+    '    proxies:',
+    names,
+    '      - DIRECT',
+    'rules:',
+    '  - MATCH,节点选择',
+    '',
+  ].join('\n');
+}
+
+function subEntries(req) {
+  const hostsEnv = process.env.SUB_HOSTS || '';
+  let entries = hostsEnv.split(',').map(s => s.trim()).filter(Boolean).map(pair => {
+    const [host, remark] = pair.split('|');
+    return { host, remark: remark || host };
+  });
+  if (entries.length === 0) {
+    const own = process.env.RAILWAY_PUBLIC_DOMAIN || req.headers.host;
+    entries = [{ host: own, remark: '节点' }];
+  }
+  return entries;
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end('ok');
   } else if (url.pathname === '/sub') {
-    const hostsEnv = process.env.SUB_HOSTS || '';
-    let entries = hostsEnv.split(',').map(s => s.trim()).filter(Boolean).map(pair => {
-      const [host, remark] = pair.split('|');
-      return { host, remark: remark || host };
-    });
-    if (entries.length === 0) {
-      const own = process.env.RAILWAY_PUBLIC_DOMAIN || req.headers.host;
-      entries = [{ host: own, remark: '节点' }];
-    }
+    const entries = subEntries(req);
     const body = entries.map(e => subLink(e.host, e.remark)).join('\n');
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end(Buffer.from(body).toString('base64'));
+  } else if (url.pathname === '/clash') {
+    res.writeHead(200, { 'Content-Type': 'text/yaml; charset=utf-8' });
+    res.end(clashYaml(subEntries(req)));
   } else {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('not found');
