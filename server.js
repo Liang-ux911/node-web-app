@@ -3,7 +3,7 @@ const net = require('net');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 8080;
-const UUID = (process.env.UUID || 'f0232cb4-a39f-4cf9-9a7b-6b5b3f93dec0').replace(/-/g, '');
+const UUID = (process.env.UUID || '00000000-0000-4000-8000-000000000000').replace(/-/g, '');
 const WS_PATH = process.env.WS_PATH || '/ws';
 
 function uuidBytes(hex) {
@@ -14,7 +14,7 @@ function uuidBytes(hex) {
 const UUID_BUF = uuidBytes(UUID);
 
 function subLink(host, remark) {
-  const uuid = process.env.UUID || 'f0232cb4-a39f-4cf9-9a7b-6b5b3f93dec0';
+  const uuid = process.env.UUID || '00000000-0000-4000-8000-000000000000';
   const params = new URLSearchParams({
     encryption: 'none',
     security: 'tls',
